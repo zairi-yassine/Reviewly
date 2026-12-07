@@ -1,7 +1,355 @@
-from fastapi import FastAPI
 
-app = FastAPI(title="Code Review Agents API")
+from fastapi import FastAPI, Request, HTTPException, BackgroundTasks
 
-@app.get("/")
-def read_root():
-    return {"message": "Bienvenue sur l'API de revue de code"}
+import hmac
+import hashlib
+import os
+import time
+import json
+import re
+
+from dotenv import load_dotenv
+from urllib.parse import urlparse, parse_qs
+
+from app.services.integration import prepare_final_remarks
+
+from app.services.github_client import get_pr_code
+from app.services.static_analysis import run_static_analysis
+from app.services.comments import (
+    get_pr_head_sha,
+    is_commit_current
+)
+from app.services.publisher import publish_remarks
+from app.services.sanitizer import sanitize_remarks
+
+
+load_dotenv()
+
+app = FastAPI()
+
+WEBHOOK_SECRET = os.getenv("GITHUB_WEBHOOK_SECRET")
+
+ALLOWED_REPOS = {
+    repo.strip().lower()
+    for repo in os.getenv(
+        "GITHUB_ALLOWED_REPOS", ""
+    ).split(",")
+    if repo.strip()
+}
+
+
+# ---------- Traitement de la Pull Request ----------
+
+def process_pull_request(owner, repo, pr_number, event_sha):
+
+    start_time = time.perf_counter()
+
+    try:
+        # 1. Recuperation GitHub
+        github_start = time.perf_counter()
+
+        commit_sha = get_pr_head_sha(
+            owner, repo, pr_number
+        )
+
+        # Verification du SHA recu dans le webhook
+        if commit_sha != event_sha:
+            print("[Analyse] Webhook obsolete ignore")
+            return
+
+        print(f"[GitHub] PR #{pr_number}")
+        print(f"[GitHub] Commit : {commit_sha}")
+
+        files = get_pr_code(
+            owner, repo, pr_number
+        )
+
+        print(
+            f"[GitHub] {len(files)} "
+            "fichier(s) Python recupere(s)"
+        )
+
+        github_duration = (
+            time.perf_counter() - github_start
+        )
+
+        print(
+            f"[Performance] GitHub : "
+            f"{github_duration:.2f} s"
+        )
+
+        if not files:
+            print("[Analyse] Aucun fichier Python")
+            return
+
+        # 2. Verification de la version
+        for file in files:
+
+            params = parse_qs(
+                urlparse(file["contents_url"]).query
+            )
+
+            file_sha = params.get("ref", [None])[0]
+
+            if file_sha != commit_sha:
+                print("[Analyse] Version incoherente")
+                return
+
+        if not is_commit_current(
+            owner, repo, pr_number, commit_sha
+        ):
+            print("[Analyse] Commit modifie")
+            return
+
+        # 3. Analyse statique
+        analysis_start = time.perf_counter()
+
+        print("[Analyse] Demarrage")
+
+        static_result = run_static_analysis(files)
+
+        remarks = sanitize_remarks(
+            static_result["remarques"]
+        )
+
+        errors = static_result["erreurs"]
+
+        analysis_duration = (
+            time.perf_counter() - analysis_start
+        )
+
+        print(f"[Analyse] Remarques : {len(remarks)}")
+        print(f"[Analyse] Erreurs : {len(errors)}")
+
+        print(
+            f"[Performance] Analyse statique : "
+            f"{analysis_duration:.2f} s"
+        )
+
+        if errors:
+            print("[Analyse] Analyse incomplete")
+            return
+
+      # 4. Preparation des remarques finales
+        final_remarks = prepare_final_remarks(
+            owner,
+            repo,
+            pr_number,
+            commit_sha,
+            files,
+            remarks
+        )
+
+        # 4. Publication GitHub
+        publication_start = time.perf_counter()
+
+        print("[Publication] Demarrage")
+
+        summary = publish_remarks(
+              owner,
+              repo,
+              pr_number,
+              commit_sha,
+              final_remarks
+        )
+
+        publication_duration = (
+            time.perf_counter() - publication_start
+        )
+
+        print(
+            f"[Performance] Publication : "
+            f"{publication_duration:.2f} s"
+        )
+
+        if summary["status"] == "outdated":
+
+            print(
+               f"[Reviewly] Traitement PR "
+               f"#{pr_number} interrompu : commit obsolete"
+    )
+
+        elif summary["status"] == "completed_with_errors":
+
+            print("[Reviewly] Publication avec erreurs")
+
+        else:
+
+            print(
+               f"[Reviewly] Traitement PR "
+               f"#{pr_number} termine"
+    )
+
+
+
+    except Exception as e:
+
+        print(
+            f"[ERREUR] PR #{pr_number} : "
+            f"{type(e).__name__}"
+        )
+
+    finally:
+
+        total_duration = (
+            time.perf_counter() - start_time
+        )
+
+        print(
+            f"[Performance] Temps total PR "
+            f"#{pr_number} : {total_duration:.2f} s"
+        )
+
+        if total_duration <= 180:
+            print(
+                "[Performance] Temps inferieur "
+                "ou egal a 180 s"
+            )
+        else:
+            print(
+                "[Performance] Temps superieur a 180 s"
+            )
+
+
+# ---------- Webhook GitHub ----------
+
+@app.post("/webhook")
+async def github_webhook(
+    request: Request,
+    background_tasks: BackgroundTasks
+):
+
+    # 1. Verification de la signature
+    signature = request.headers.get(
+        "X-Hub-Signature-256"
+    )
+
+    if not signature:
+        raise HTTPException(
+            status_code=400,
+            detail="Signature manquante"
+        )
+
+    if not WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=500,
+            detail="Webhook non configure"
+        )
+
+    body = await request.body()
+
+    expected_signature = "sha256=" + hmac.new(
+        WEBHOOK_SECRET.encode(),
+        body,
+        hashlib.sha256
+    ).hexdigest()
+
+    if not hmac.compare_digest(
+        expected_signature.encode("ascii"),
+        signature.encode("utf-8")
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Signature invalide"
+        )
+
+    # 2. Validation du JSON
+    try:
+        payload = json.loads(body)
+
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(
+            status_code=400,
+            detail="JSON invalide"
+        )
+
+    if not isinstance(payload, dict):
+        raise HTTPException(
+            status_code=400,
+            detail="Payload invalide"
+        )
+
+    # 3. Verification de l'evenement
+    event_type = request.headers.get(
+        "X-GitHub-Event"
+    )
+
+    if event_type != "pull_request":
+        return {"status": "success"}
+
+    action = payload.get("action")
+
+    if action not in [
+        "opened",
+        "synchronize",
+        "reopened"
+    ]:
+        return {"status": "success"}
+
+    # 4. Validation des informations de la PR
+    try:
+        pr_number = payload["number"]
+        owner = payload["repository"]["owner"]["login"]
+        repo = payload["repository"]["name"]
+        event_sha = payload["pull_request"]["head"]["sha"]
+
+    except (KeyError, TypeError):
+        raise HTTPException(
+            status_code=400,
+            detail="Payload incomplet"
+        )
+
+    if (
+        type(pr_number) is not int
+        or pr_number <= 0
+        or not isinstance(owner, str)
+        or not owner.strip()
+        or not isinstance(repo, str)
+        or not repo.strip()
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Informations PR invalides"
+        )
+
+    # Verification du SHA
+    if (
+        not isinstance(event_sha, str)
+        or not re.fullmatch(
+            r"[0-9a-fA-F]{40}", event_sha
+        )
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="SHA invalide"
+        )
+
+    event_sha = event_sha.lower()
+
+    # 5. Verification du depot autorise
+    full_name = f"{owner}/{repo}".lower()
+
+    if full_name not in ALLOWED_REPOS:
+        raise HTTPException(
+            status_code=403,
+            detail="Depot non autorise"
+        )
+
+    # 6. Lancement du traitement
+    print(
+        f"Evenement recu : PR #{pr_number} "
+        f"- Action : {action}"
+    )
+
+    background_tasks.add_task(
+        process_pull_request,
+        owner,
+        repo,
+        pr_number,
+        event_sha
+    )
+
+    return {
+        "status": "accepted",
+        "pull_request": pr_number
+    }

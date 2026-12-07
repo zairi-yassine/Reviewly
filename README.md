@@ -11,3 +11,7 @@
 2. Lancer la base de données : `docker-compose up -d db`
 3. Backend : `cd backend && pip install -r requirements.txt && uvicorn app.main:app --reload`
 4. Frontend : `cd frontend && npm install && npm run dev`
+
+## Documentation technique
+
+- [Lot 2 - Intégration GitHub, analyse statique et publication des commentaires](docs/LOT2_GITHUB_INTEGRATION.md)
