@@ -125,19 +125,37 @@ def test_original_remarks_unchanged(remark):
     assert result[0] != original
 
 
-# Test 6 : Mode integrated non disponible
+# Test 6 : Mode integrated (agents + fusion + rapport)
+# Je remplace l'ancien test qui attendait un NotImplementedError : le mode
+# intégré existe maintenant, je vérifie donc son vrai comportement.
 @patch(
     "app.services.integration.REVIEWLY_MODE",
     "integrated"
 )
-def test_integrated_mode(remark):
+def test_integrated_mode(remark, monkeypatch, tmp_path):
 
-    with pytest.raises(
-        NotImplementedError,
-        match="Integration Lot 1 et Lot 3 non disponible"
-    ):
+    monkeypatch.setenv("REVIEWLY_REPORTS_DIR", str(tmp_path))
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-        run_integration([remark])
+    files = [{
+        "filename": "app.py",
+        "content": "def f(x):\n    return eval(x)\n",
+    }]
+
+    result = prepare_final_remarks(
+        OWNER, REPO, PR_NUMBER, COMMIT_SHA, files, [remark]
+    )
+
+    messages = [r["message"] for r in result]
+    # La remarque statique survit à la fusion...
+    assert "Utilisation de MD5" in messages
+    # ...et l'agent sécurité ajoute la sienne, en mode repli étiqueté.
+    assert any("eval" in m for m in messages)
+    assert any(
+        "agent-securite-regles" in r["detecte_par"] for r in result
+    )
+    # Le rapport pour l'interface est bien sauvegardé.
+    assert (tmp_path / "dernier-rapport.json").exists()
 
 
 # Test 7 : Mode invalide

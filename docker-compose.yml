@@ -1,9 +1,16 @@
+# Démarrage complet en une commande : docker compose up --build
+# Interface : http://localhost:3000   API : http://localhost:8000
+#
+# Je mets ngrok derrière un profil parce qu'il ne sert qu'au webhook
+# GitHub : sans token ngrok, le démarrage de base ne doit pas échouer.
+# Pour l'activer : docker compose --profile webhook up --build
+
 services:
   db:
     image: postgres:15
     environment:
       POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
       POSTGRES_DB: codereview
     ports:
       - "5433:5432"
@@ -11,20 +18,43 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   backend:
-    build: ./backend # Docker va chercher le Dockerfile ici
+    build: ./backend
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql://user:password@db:5432/codereview
-      - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET}
-      - GITHUB_TOKEN=${GITHUB_TOKEN}
-      - GITHUB_ALLOWED_REPOS=${GITHUB_ALLOWED_REPOS}
-      - REVIEWLY_MODE=${REVIEWLY_MODE:-standalone}
+      - DATABASE_URL=postgresql://user:${POSTGRES_PASSWORD:-password}@db:5432/codereview
+      - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - GITHUB_ALLOWED_REPOS=${GITHUB_ALLOWED_REPOS:-}
+      # Mode complet par défaut : analyse statique + agents + rapport.
+      # Sans OPENAI_API_KEY, les agents tournent en repli par règles.
+      - REVIEWLY_MODE=${REVIEWLY_MODE:-integrated}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+    volumes:
+      # Je persiste le dernier rapport hors du conteneur pour qu'un
+      # redémarrage ne fasse pas disparaître la dernière revue.
+      - backend_reports:/app/data
     depends_on:
       - db
 
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # NEXT_PUBLIC_* est figé au moment du build Next.js : je le passe
+        # en argument de build, pas en variable d'exécution. Le navigateur
+        # tourne sur la machine de l'utilisateur, donc localhost:8000
+        # désigne bien le backend publié par compose.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
   ngrok:
     image: ngrok/ngrok:latest
+    profiles: ["webhook"]
     restart: unless-stopped
     command:
       - "http"
@@ -32,9 +62,10 @@ services:
     ports:
       - "4040:4040"
     environment:
-      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN:-}
     depends_on:
       - backend
 
 volumes:
   postgres_data:
+  backend_reports:

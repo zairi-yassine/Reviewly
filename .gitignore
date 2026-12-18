@@ -44,6 +44,8 @@ Thumbs.db
 
 # Donnees locales
 postgres_data/
+# Rapports de revue générés à l'exécution
+backend/data/
 
 # Scripts locaux
 structProject.py
