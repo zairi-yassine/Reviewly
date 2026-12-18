@@ -1,19 +1,49 @@
+
 # Python
 __pycache__/
 *.py[cod]
-.env
+*.pyo
 venv/
+.venv/
+env/
+
+# Variables d'environnement et secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Tests et caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
 
 # Node
 node_modules/
 .next/
+dist/
+build/
 
 # IDE
 .vscode/
 .idea/
 
-# Data
+# Logs
 *.log
 
+# Fichiers temporaires
+*.tmp
+*.bak
 
+# Systeme
+.DS_Store
+Thumbs.db
+
+# Donnees locales
+postgres_data/
+
+# Scripts locaux
 structProject.py
