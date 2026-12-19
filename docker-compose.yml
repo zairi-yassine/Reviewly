@@ -27,7 +27,7 @@ services:
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
       - GITHUB_ALLOWED_REPOS=${GITHUB_ALLOWED_REPOS:-}
       # Mode complet par défaut : analyse statique + agents + rapport.
-      # Sans OPENAI_API_KEY, les agents tournent en repli par règles.
+      # OPENAI_API_KEY (dans le .env local) est requise pour les agents.
       - REVIEWLY_MODE=${REVIEWLY_MODE:-integrated}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}

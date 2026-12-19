@@ -43,12 +43,12 @@ Toutes les sources produisent des remarques dans le même format :
   "severite": "critique",
   "message": "Utilisation de eval() : le code reçu est exécuté tel quel.",
   "suggestion": "Remplacer par une analyse explicite des données.",
-  "detecte_par": ["agent-securite-regles"]
+  "detecte_par": ["agent-securite-llm"]
 }
 ```
 
 Le champ `detecte_par` indique la provenance exacte de chaque remarque :
-`bandit`, `semgrep`, `agent-<nom>-llm` ou `agent-<nom>-regles`.
+`bandit`, `semgrep` ou `agent-<nom>-llm`.
 
 ## Les trois lots
 
@@ -74,10 +74,13 @@ docker compose up --build
 - Interface : http://localhost:3000
 - API : http://localhost:8000 (documentation interactive sur `/docs`)
 
-Sans clé OpenAI, la plateforme démarre quand même : les agents tournent
-alors en repli par règles locales, et le rapport l'indique (mode
-`repli`). La démonstration dans l'interface ne demande ni GitHub ni
-ngrok : collez du code Python et cliquez sur « Analyser ».
+Les agents ont un seul cerveau : le LLM OpenAI. Mettez votre clé dans
+le fichier `.env` local (`OPENAI_API_KEY=...`, jamais dans Git) avant
+de lancer la démonstration : sans clé, sans réseau ou quota épuisé, les
+agents ne rendent pas de remarques et le rapport affiche l'erreur de
+chaque agent au lieu d'un résultat vide silencieux. La démonstration
+dans l'interface ne demande ni GitHub ni ngrok : collez du code Python
+et cliquez sur « Analyser ».
 
 Pour recevoir les vrais webhooks GitHub en local, activez le profil
 ngrok et configurez le webhook du dépôt vers l'URL publique obtenue :
@@ -110,7 +113,7 @@ npm run dev
 
 | Variable | Rôle | Obligatoire |
 |---|---|---|
-| `OPENAI_API_KEY` | Clé des agents LLM. Sans elle : repli par règles locales. | Non |
+| `OPENAI_API_KEY` | Clé des agents LLM, dans le `.env` local uniquement. Sans elle, les agents ne rendent aucune remarque et le rapport affiche l'erreur. | Oui, pour les agents et la démo |
 | `OPENAI_MODEL` | Modèle utilisé par les agents (défaut `gpt-4o-mini`). | Non |
 | `REVIEWLY_MODE` | `integrated` (défaut) ou `standalone` (analyse statique seule). | Non |
 | `GITHUB_TOKEN` | Lecture des PR et publication des commentaires. | Webhook |
@@ -139,20 +142,21 @@ python -m pytest tests -q
 ```
 
 La suite couvre le webhook, le client GitHub, l'analyse statique, la
-publication, les quatre agents (repli par règles et réponse LLM
-simulée), l'isolation des erreurs, la déduplication et l'API de
+publication, les quatre agents (réponses LLM simulées, clé absente,
+échecs d'appel), l'isolation des erreurs, la déduplication et l'API de
 démonstration.
 
 ## Limites connues
 
-- Sans `OPENAI_API_KEY`, les agents appliquent des règles locales
-  déterministes (lecture du code par AST). C'est un repli assumé et
-  étiqueté comme tel dans chaque rapport, pas une analyse LLM.
-- Avec une clé, chaque agent envoie au modèle le début des fichiers
-  modifiés (6 000 caractères par fichier) et valide strictement la
-  réponse : fichier connu, ligne existante, sévérité reconnue. Toute
-  remarque invalide est rejetée ; en cas d'échec complet, l'agent
-  retombe sur ses règles.
+- Les agents dépendent entièrement de l'API OpenAI : sans
+  `OPENAI_API_KEY`, sans réseau ou quota épuisé, ils ne rendent aucune
+  remarque. Le rapport affiche alors l'erreur de chaque agent. Dans le
+  flux webhook, l'analyse statique Bandit/Semgrep continue de
+  fonctionner et ses remarques sont quand même publiées.
+- Chaque agent envoie au modèle le début des fichiers modifiés
+  (6 000 caractères par fichier) et valide strictement la réponse :
+  fichier connu, ligne existante, sévérité reconnue. Toute remarque
+  invalide est rejetée.
 - Seul le dernier rapport est conservé (mémoire + fichier JSON). Il n'y
   a pas encore d'historique ni de tableau de bord statistique.
 - La pertinence des remarques (taux de faux positifs, temps gagné) n'a

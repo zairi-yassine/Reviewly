@@ -2,9 +2,9 @@
 
 Je modélise la revue comme un graphe : un point de départ, quatre nœuds
 en parallèle (un par agent), puis la fin. LangGraph lance les nœuds
-indépendants en même temps, ce qui compte surtout quand les agents
-appellent le LLM : quatre appels de quelques secondes en parallèle
-plutôt qu'en file indienne.
+indépendants en même temps, ce qui compte parce que chaque agent appelle
+le LLM : quatre appels de quelques secondes en parallèle plutôt qu'en
+file indienne.
 """
 
 from operator import add
@@ -12,7 +12,7 @@ from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from app.services.agents import AGENTS, run_agent
+from app.services.agents import AGENTS, ErreurAgent, run_agent
 
 
 class EtatAnalyse(TypedDict):
@@ -23,24 +23,25 @@ class EtatAnalyse(TypedDict):
     fichiers: list
     remarques: Annotated[list, add]
     erreurs: Annotated[list, add]
-    modes: Annotated[list, add]
 
 
 def _noeud_agent(agent):
     def noeud(etat):
-        # J'isole chaque agent dans son nœud : si l'un plante, je collecte
-        # l'erreur dans le rapport et les trois autres rendent quand même
-        # leurs remarques. Une revue partielle vaut mieux que pas de revue.
+        # J'isole chaque agent dans son nœud : si l'un échoue (clé
+        # manquante, réseau, quota), je collecte son erreur dans le
+        # rapport et les trois autres rendent quand même leurs remarques.
+        # Une revue partielle et expliquée vaut mieux que pas de revue,
+        # et surtout mieux qu'un rapport vide sans raison.
         try:
             resultat = run_agent(agent, etat["fichiers"])
-            return {
-                "remarques": resultat["remarques"],
-                "modes": [{"agent": agent, "mode": resultat["mode"]}],
-            }
+            return {"remarques": resultat["remarques"]}
+        except ErreurAgent as erreur:
+            # Le message est déjà rédigé pour l'utilisateur, je le copie
+            # tel quel dans le rapport.
+            return {"erreurs": [{"agent": agent, "erreur": str(erreur)}]}
         except Exception as erreur:
             return {
-                "erreurs": [{"agent": agent, "erreur": type(erreur).__name__}],
-                "modes": [{"agent": agent, "mode": "erreur"}],
+                "erreurs": [{"agent": agent, "erreur": type(erreur).__name__}]
             }
 
     return noeud
@@ -63,11 +64,11 @@ _graphe = None
 
 
 def run_agents(files):
-    """Lance les quatre agents en parallèle sur les fichiers donnés.
+    """Lance les quatre agents LLM en parallèle sur les fichiers donnés.
 
-    Je rends aussi le mode global (llm, repli ou mixte) parce que
-    l'interface et le rapport doivent dire honnêtement comment les
-    remarques ont été produites.
+    Je rends les remarques, les erreurs collectées par agent, et le mode
+    "llm" : c'est le seul cerveau des agents, le rapport l'annonce donc
+    tel quel, et les erreurs disent pourquoi un agent n'a rien rendu.
     """
     global _graphe
     if _graphe is None:
@@ -77,21 +78,10 @@ def run_agents(files):
         "fichiers": files,
         "remarques": [],
         "erreurs": [],
-        "modes": [],
     })
-
-    modes = {entree["agent"]: entree["mode"] for entree in etat["modes"]}
-    valeurs = set(modes.values()) - {"erreur"}
-    if valeurs == {"llm"}:
-        mode_global = "llm"
-    elif valeurs == {"repli"} or not valeurs:
-        mode_global = "repli"
-    else:
-        mode_global = "mixte"
 
     return {
         "remarques": etat["remarques"],
         "erreurs": etat["erreurs"],
-        "mode": mode_global,
-        "modes_par_agent": modes,
+        "mode": "llm",
     }

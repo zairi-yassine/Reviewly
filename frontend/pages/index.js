@@ -19,12 +19,10 @@ const LIBELLES_AGENT = {
   tests: "Tests",
 };
 
-// J'affiche le mode tel qu'il est réellement, pour ne jamais laisser croire
-// que des agents LLM ont tourné quand ce sont les règles locales qui ont répondu.
+// Les agents n'ont qu'un seul cerveau, le LLM OpenAI : j'affiche le mode
+// tel quel, et les erreurs ci-dessous disent pourquoi un agent n'a rien rendu.
 const LIBELLES_MODE = {
-  llm: "Agents LLM",
-  repli: "Règles locales (repli sans clé LLM)",
-  mixte: "LLM et règles locales",
+  llm: "Agents LLM (OpenAI)",
 };
 
 const ORDRE_SEVERITE = { critique: 0, eleve: 1, moyen: 2, faible: 3 };
@@ -318,8 +316,12 @@ export default function Accueil() {
               </div>
 
               {rapport.erreurs?.length > 0 && (
-                <div className="erreurs-agents" role="status">
-                  <p>Certains agents n'ont pas pu terminer leur analyse :</p>
+                <div className="erreurs-agents" role="alert">
+                  <p>
+                    {remarques.length === 0
+                      ? "Les agents n'ont produit aucune remarque, voici pourquoi :"
+                      : "Certains agents n'ont pas pu terminer leur analyse :"}
+                  </p>
                   <ul>
                     {rapport.erreurs.map((erreur, index) => (
                       <li key={index}>
@@ -380,7 +382,9 @@ export default function Accueil() {
               <section className="carte etat-vide">
                 <p>
                   {remarques.length === 0
-                    ? "Aucune remarque sur ce code."
+                    ? rapport.erreurs?.length > 0
+                      ? "Aucune remarque : corrige le problème ci-dessus (clé OpenAI dans le fichier .env local, réseau, quota), puis relance l'analyse."
+                      : "Aucune remarque sur ce code."
                     : "Aucune remarque ne correspond aux filtres choisis."}
                 </p>
               </section>

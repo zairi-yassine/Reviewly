@@ -72,7 +72,16 @@ class DemoRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "mode": REVIEWLY_MODE}
+    # Je dis si la clé est présente (jamais sa valeur) : c'est la première
+    # chose à vérifier quand les agents ne rendent aucune remarque.
+    return {
+        "status": "ok",
+        "mode": REVIEWLY_MODE,
+        "agents": "llm",
+        "cle_openai_presente": bool(
+            os.getenv("OPENAI_API_KEY", "").strip()
+        ),
+    }
 
 
 @app.post("/demo/analyze")
