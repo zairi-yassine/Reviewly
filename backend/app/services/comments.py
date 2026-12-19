@@ -127,10 +127,10 @@ def comment_exists(
 def format_comment(remark):
 
     severity_labels = {
-        "critique": "🔴 Critique",
-        "eleve": "🟠 Élevée",
-        "moyen": "🟡 Moyenne",
-        "faible": "🔵 Faible"
+        "critique": "Critique",
+        "eleve": "Élevée",
+        "moyen": "Moyenne",
+        "faible": "Faible"
     }
 
     agent_labels = {
@@ -153,7 +153,7 @@ def format_comment(remark):
     tools = ", ".join(remark["detecte_par"])
 
     return (
-        "### 🤖 Reviewly - Revue de code\n\n"
+        "### Reviewly - Revue de code\n\n"
         f"**Sévérité :** {severity}\n\n"
         f"**Agent :** {agent}\n\n"
         f"**Problème :** {remark['message']}\n\n"

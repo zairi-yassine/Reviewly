@@ -1,7 +1,9 @@
 
+import json
+
 import pytest
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from app.services.integration import prepare_final_remarks
 
@@ -125,19 +127,61 @@ def test_original_remarks_unchanged(remark):
     assert result[0] != original
 
 
-# Test 6 : Mode integrated non disponible
+# Test 6 : Mode integrated (agents + fusion + rapport)
+# Je remplace l'ancien test qui attendait un NotImplementedError : le mode
+# intégré existe maintenant, je vérifie donc son vrai comportement.
 @patch(
     "app.services.integration.REVIEWLY_MODE",
     "integrated"
 )
-def test_integrated_mode(remark):
+def test_integrated_mode(remark, monkeypatch, tmp_path):
 
-    with pytest.raises(
-        NotImplementedError,
-        match="Integration Lot 1 et Lot 3 non disponible"
+    monkeypatch.setenv("REVIEWLY_REPORTS_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENAI_API_KEY", "cle-de-test")
+
+    files = [{
+        "filename": "app.py",
+        "content": "def f(x):\n    return eval(x)\n",
+    }]
+
+    # Je simule la réponse du modèle : les agents n'ont que le cerveau
+    # LLM, donc sans cette simulation le test dépendrait du réseau.
+    reponse_modele = MagicMock()
+    reponse_modele.json.return_value = {
+        "choices": [{
+            "message": {
+                "content": json.dumps({
+                    "remarques": [{
+                        "fichier": "app.py",
+                        "ligne": 2,
+                        "severite": "critique",
+                        "message": "eval sur entrée externe",
+                        "suggestion": "ast.literal_eval",
+                    }]
+                })
+            }
+        }]
+    }
+    reponse_modele.raise_for_status.return_value = None
+
+    with patch(
+        "app.services.agents.requests.post",
+        return_value=reponse_modele,
     ):
+        result = prepare_final_remarks(
+            OWNER, REPO, PR_NUMBER, COMMIT_SHA, files, [remark]
+        )
 
-        run_integration([remark])
+    messages = [r["message"] for r in result]
+    # La remarque statique survit à la fusion...
+    assert "Utilisation de MD5" in messages
+    # ...et les agents ajoutent la leur, dédupliquée, source LLM.
+    assert any("eval" in m for m in messages)
+    assert any(
+        "agent-securite-llm" in r["detecte_par"] for r in result
+    )
+    # Le rapport pour l'interface est bien sauvegardé.
+    assert (tmp_path / "dernier-rapport.json").exists()
 
 
 # Test 7 : Mode invalide
@@ -153,3 +197,38 @@ def test_invalid_mode(remark):
     ):
 
         run_integration([remark])
+
+
+# Test 8 : Mode integrated sans clé OpenAI
+# Je vérifie que l'analyse statique continue de fonctionner quand les
+# agents LLM ne peuvent pas tourner : leurs erreurs partent dans le
+# rapport, les remarques statiques restent publiables.
+@patch(
+    "app.services.integration.REVIEWLY_MODE",
+    "integrated"
+)
+def test_integrated_sans_cle_garde_le_statique(remark, monkeypatch, tmp_path):
+
+    monkeypatch.setenv("REVIEWLY_REPORTS_DIR", str(tmp_path))
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    files = [{
+        "filename": "app.py",
+        "content": "def f(x):\n    return eval(x)\n",
+    }]
+
+    result = prepare_final_remarks(
+        OWNER, REPO, PR_NUMBER, COMMIT_SHA, files, [remark]
+    )
+
+    assert [r["message"] for r in result] == ["Utilisation de MD5"]
+
+    rapport = json.loads(
+        (tmp_path / "dernier-rapport.json").read_text(encoding="utf-8")
+    )
+    assert rapport["mode"] == "llm"
+    assert len(rapport["erreurs"]) == 4
+    assert all(
+        "OPENAI_API_KEY manquante" in e["erreur"]
+        for e in rapport["erreurs"]
+    )

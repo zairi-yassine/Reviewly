@@ -1,0 +1,489 @@
+/* Je garde une palette neutre et des bordures fines : la couleur ne sert
+   qu'à signaler la sévérité, pour que le rapport se lise comme un outil de travail. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #f6f7f8;
+  color: #1b1e23;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 18px;
+}
+
+h3 {
+  font-size: 15px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+}
+
+p {
+  margin: 0;
+}
+
+.conteneur {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+/* En-tête */
+
+.entete {
+  background: #ffffff;
+  border-bottom: 1px solid #e3e5e8;
+}
+
+.entete-interieur {
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+
+.entete h1 {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.entete p {
+  margin-top: 2px;
+  color: #5b6470;
+  font-size: 14px;
+}
+
+/* Page et cartes */
+
+.page {
+  padding-top: 32px;
+  padding-bottom: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.carte {
+  background: #ffffff;
+  border: 1px solid #e3e5e8;
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.texte-secondaire {
+  color: #5b6470;
+  font-size: 14px;
+}
+
+.carte .texte-secondaire {
+  margin-top: 6px;
+}
+
+.avis {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 12px 16px;
+  color: #92400e;
+  font-size: 14px;
+}
+
+.chargement {
+  padding: 8px 4px;
+}
+
+.etat-vide {
+  padding: 40px 24px;
+  text-align: center;
+  color: #5b6470;
+}
+
+/* Zone de démo */
+
+.champ {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.champ label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333a44;
+}
+
+.champ-fichier input {
+  width: 280px;
+  max-width: 100%;
+}
+
+.champ input,
+.champ textarea {
+  border: 1px solid #d4d8dd;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  background: #ffffff;
+}
+
+.champ input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+}
+
+.champ textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.6;
+  resize: vertical;
+  background: #fbfbfc;
+}
+
+.champ input:focus,
+.champ textarea:focus {
+  outline: 2px solid #1b1e23;
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.actions-demo {
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.bouton-principal {
+  background: #1b1e23;
+  color: #ffffff;
+  border: 1px solid #1b1e23;
+  border-radius: 8px;
+  padding: 10px 22px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bouton-principal:hover:not(:disabled) {
+  background: #333a44;
+}
+
+.bouton-principal:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.message-erreur {
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+/* Synthèse */
+
+.titre-rapport {
+  margin-bottom: 16px;
+}
+
+.titre-rapport .texte-secondaire {
+  margin-top: 4px;
+}
+
+.grille-synthese {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.carte-synthese {
+  background: #ffffff;
+  border: 1px solid #e3e5e8;
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.synthese-libelle {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5b6470;
+}
+
+.synthese-valeur {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.synthese-mode {
+  font-size: 16px;
+  letter-spacing: 0;
+  padding-top: 6px;
+}
+
+.erreurs-agents {
+  margin-top: 16px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  padding: 14px 18px;
+  color: #9a3412;
+  font-size: 14px;
+}
+
+.erreurs-agents ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+/* Filtres */
+
+.filtres {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+.ligne-filtre {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.filtre-libelle {
+  width: 72px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #333a44;
+}
+
+.pilules {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pilule {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #ffffff;
+  border: 1px solid #d4d8dd;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13.5px;
+  color: #333a44;
+  cursor: pointer;
+}
+
+.pilule:hover {
+  border-color: #9aa3ad;
+}
+
+.pilule-active {
+  background: #1b1e23;
+  border-color: #1b1e23;
+  color: #ffffff;
+}
+
+.pilule-compteur {
+  font-size: 12px;
+  color: #8a93a0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pilule-active .pilule-compteur {
+  color: #c3cad2;
+}
+
+/* Remarques */
+
+.groupe-fichier {
+  padding: 0;
+  overflow: hidden;
+}
+
+.groupe-entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e3e5e8;
+  background: #fbfbfc;
+}
+
+.groupe-entete .texte-secondaire {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.liste-remarques {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.remarque {
+  padding: 18px 24px;
+}
+
+.remarque + .remarque {
+  border-top: 1px solid #eceef0;
+}
+
+.remarque-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  display: inline-block;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.badge-critique {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.badge-eleve {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+
+.badge-moyen {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+.badge-faible {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.badge-agent {
+  background: #ffffff;
+  border-color: #d4d8dd;
+  color: #5b6470;
+  font-weight: 500;
+}
+
+.remarque-ligne {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: #8a93a0;
+}
+
+.remarque-message {
+  margin-top: 10px;
+}
+
+.remarque-suggestion {
+  margin: 12px 0 0;
+  background: #f6f7f8;
+  border: 1px solid #e3e5e8;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.remarque-source {
+  margin-top: 10px;
+  font-size: 13px;
+  color: #8a93a0;
+}
+
+/* Responsive */
+
+@media (max-width: 860px) {
+  .grille-synthese {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .conteneur {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .page {
+    padding-top: 20px;
+    padding-bottom: 40px;
+    gap: 16px;
+  }
+
+  .carte {
+    padding: 18px 16px;
+  }
+
+  .grille-synthese {
+    grid-template-columns: 1fr;
+  }
+
+  .champ-fichier input {
+    width: 100%;
+  }
+
+  .bouton-principal {
+    width: 100%;
+  }
+
+  .filtre-libelle {
+    width: 100%;
+  }
+
+  .groupe-entete,
+  .remarque {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
