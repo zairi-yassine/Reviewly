@@ -8,3 +8,4 @@ bandit
 semgrep
 pytest
 httpx
+langgraph
