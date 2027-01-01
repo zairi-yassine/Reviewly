@@ -95,6 +95,24 @@ def test_llm_succes_remarques_au_bon_format(fichiers, monkeypatch):
     assert post.call_args.kwargs["json"]["model"] == "gpt-4o-mini"
 
 
+def test_code_envoye_avec_lignes_numerotees(fichiers, monkeypatch):
+    # Je vérifie que chaque ligne part numérotée : sans numéros, le modèle
+    # compte lui-même et les commentaires se décalent par rapport au code.
+    monkeypatch.setenv("OPENAI_API_KEY", "cle-de-test")
+
+    with patch(
+        "app.services.agents.requests.post",
+        return_value=_reponse_llm_simulee([_remarque_modele()]),
+    ) as post:
+        run_agent("securite", fichiers)
+
+    messages = post.call_args.kwargs["json"]["messages"]
+    assert "numéro affiché" in messages[0]["content"]
+    assert "1 | import requests" in messages[1]["content"]
+    assert '3 | API_KEY = "valeur-secrete-en-dur"' in messages[1]["content"]
+    assert "7 |     return eval(expression)" in messages[1]["content"]
+
+
 def test_llm_reponse_validee_et_filtree(fichiers, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "cle-de-test")
     remarques_modele = [

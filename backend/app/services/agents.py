@@ -109,7 +109,15 @@ def _remarques_llm(agent, files, cle):
     morceaux = []
     for fichier in files:
         contenu = fichier["content"][:6000]
-        morceaux.append(f"### {fichier['filename']}\n{contenu}")
+        # Je numérote chaque ligne avant l'envoi : sans numéros, le modèle
+        # doit compter lui-même et se décale, surtout avec les lignes
+        # vides et les commentaires en tête de fichier. Là, il copie le
+        # numéro affiché, et le commentaire tombe sur la bonne ligne.
+        lignes_numerotees = "\n".join(
+            f"{numero} | {ligne}"
+            for numero, ligne in enumerate(contenu.splitlines(), start=1)
+        )
+        morceaux.append(f"### {fichier['filename']}\n{lignes_numerotees}")
     code = "\n\n".join(morceaux)
 
     consigne = (
@@ -119,7 +127,9 @@ def _remarques_llm(agent, files, cle):
         '{"remarques": [{"fichier": "...", "ligne": 1, '
         '"severite": "critique|eleve|moyen|faible", '
         '"message": "...", "suggestion": "..."}]}. '
-        "La ligne doit exister dans le fichier cité. "
+        "Chaque ligne du code est préfixée par son numéro suivi de | : "
+        "utilise ce numéro affiché comme valeur de ligne, sans compter "
+        "toi-même. La ligne doit exister dans le fichier cité. "
         "Message et suggestion en français, courts et concrets. "
         "Si tu ne trouves rien, renvoie une liste vide."
     )
